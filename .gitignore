@@ -1,0 +1,14 @@
+# macOS
+.DS_Store
+
+# Swift / Xcode
+.build/
+.swiftpm/
+DerivedData/
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+build/
+
+# Downloaded 7-Zip binary (fetched by scripts/fetch-7zz.sh)
+Vendor/
