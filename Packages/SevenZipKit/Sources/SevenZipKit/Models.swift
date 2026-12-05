@@ -108,4 +108,8 @@ public struct SevenZipProgress: Hashable, Sendable {
 public struct OperationOutcome: Sendable {
     /// Non-empty when 7-Zip exited with code 1 (warning), e.g. a locked file was skipped.
     public let warnings: String?
+
+    public init(warnings: String?) {
+        self.warnings = warnings
+    }
 }

@@ -1,0 +1,120 @@
+# XcodeGen spec. Generate the Xcode project with:  xcodegen
+# (brew install xcodegen). The .xcodeproj is not committed.
+name: Sevenfold
+
+options:
+  bundleIdPrefix: io.github.aadityajoshi151
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+packages:
+  SevenZipKit:
+    path: Packages/SevenZipKit
+
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+
+targets:
+  Sevenfold:
+    type: application
+    platform: macOS
+    scheme: {}
+    sources:
+      - path: App
+      # The 7-Zip engine, copied into Contents/MacOS and re-signed with the app.
+      # Run scripts/fetch-7zz.sh first if Vendor/ is empty.
+      - path: Vendor/7zz
+        buildPhase:
+          copyFiles:
+            destination: executables
+        attributes: [CodeSignOnCopy]
+      - path: Vendor/7-Zip-License.txt
+        buildPhase: resources
+    dependencies:
+      - package: SevenZipKit
+    settings:
+      base:
+        PRODUCT_NAME: Sevenfold
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.aadityajoshi151.sevenfold
+        GENERATE_INFOPLIST_FILE: NO
+        # Ad-hoc signing ("Sign to Run Locally"): no Apple developer account needed.
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        DEVELOPMENT_TEAM: ""
+        ENABLE_HARDENED_RUNTIME: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: Sevenfold
+        LSApplicationCategoryType: public.app-category.utilities
+        NSHumanReadableCopyright: "© 2026 Aaditya Joshi. Licensed under GPL-3.0."
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Archive
+            CFBundleTypeRole: Editor
+            # Alternate = shows up in "Open With" without stealing defaults.
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - org.7-zip.7-zip-archive
+              - public.zip-archive
+              - com.rarlab.rar-archive
+              - public.tar-archive
+              - org.gnu.gnu-zip-archive
+              - org.gnu.gnu-zip-tar-archive
+              - public.bzip2-archive
+              - org.tukaani.xz-archive
+              - public.iso-image
+          # Lets you drop any files or folders on the Dock icon to compress them,
+          # without listing Sevenfold in "Open With" for everything.
+          - CFBundleTypeName: Files to Compress
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: None
+            LSItemContentTypes:
+              - public.item
+              - public.folder
+        # Finder right-click actions. NSMessage names match methods in App/QuickActions.swift.
+        # An empty NSRequiredContext makes them enabled by default.
+        NSServices:
+          - NSMenuItem: {default: Compress with Sevenfold}
+            NSMessage: compressFiles
+            NSPortName: Sevenfold
+            NSRequiredContext: {}
+            NSSendFileTypes: [public.item]
+          - NSMenuItem: {default: Extract Here with Sevenfold}
+            NSMessage: extractHere
+            NSPortName: Sevenfold
+            NSRequiredContext: {}
+            NSSendFileTypes: [org.7-zip.7-zip-archive, public.zip-archive, com.rarlab.rar-archive, public.tar-archive, org.gnu.gnu-zip-archive, org.gnu.gnu-zip-tar-archive, public.bzip2-archive, org.tukaani.xz-archive, public.iso-image, public.archive]
+          - NSMenuItem: {default: Extract to Folder with Sevenfold}
+            NSMessage: extractToFolder
+            NSPortName: Sevenfold
+            NSRequiredContext: {}
+            NSSendFileTypes: [org.7-zip.7-zip-archive, public.zip-archive, com.rarlab.rar-archive, public.tar-archive, org.gnu.gnu-zip-archive, org.gnu.gnu-zip-tar-archive, public.bzip2-archive, org.tukaani.xz-archive, public.iso-image, public.archive]
+          - NSMenuItem: {default: Test Archive with Sevenfold}
+            NSMessage: testArchive
+            NSPortName: Sevenfold
+            NSRequiredContext: {}
+            NSSendFileTypes: [org.7-zip.7-zip-archive, public.zip-archive, com.rarlab.rar-archive, public.tar-archive, org.gnu.gnu-zip-archive, org.gnu.gnu-zip-tar-archive, public.bzip2-archive, org.tukaani.xz-archive, public.iso-image, public.archive]
+          - NSMenuItem: {default: Open in Sevenfold}
+            NSMessage: openArchive
+            NSPortName: Sevenfold
+            NSRequiredContext: {}
+            NSSendFileTypes: [org.7-zip.7-zip-archive, public.zip-archive, com.rarlab.rar-archive, public.tar-archive, org.gnu.gnu-zip-archive, org.gnu.gnu-zip-tar-archive, public.bzip2-archive, org.tukaani.xz-archive, public.iso-image, public.archive]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: org.7-zip.7-zip-archive
+            UTTypeDescription: 7-Zip Archive
+            UTTypeConformsTo: [public.data, public.archive]
+            UTTypeTagSpecification:
+              public.filename-extension: [7z]
+              public.mime-type: [application/x-7z-compressed]
+          - UTTypeIdentifier: org.tukaani.xz-archive
+            UTTypeDescription: XZ Archive
+            UTTypeConformsTo: [public.data, public.archive]
+            UTTypeTagSpecification:
+              public.filename-extension: [xz]
+              public.mime-type: [application/x-xz]

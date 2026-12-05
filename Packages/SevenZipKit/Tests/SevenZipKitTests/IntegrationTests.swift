@@ -132,6 +132,21 @@ final class IntegrationTests: XCTestCase {
         XCTAssertTrue(paths.contains("extra.txt"))
     }
 
+    func testAddIntoSubfolderKeepsExistingFiles() async throws {
+        let archive = workDir.appendingPathComponent("nested.7z")
+        try await sevenZip.create(archive: archive, from: try sourceItems)
+
+        let extra = workDir.appendingPathComponent("new.txt")
+        try "nested".write(to: extra, atomically: true, encoding: .utf8)
+        try await sevenZip.add(items: [extra], to: archive, inFolder: "docs/deeper")
+
+        let paths = Set(try await sevenZip.list(archive: archive).entries.map(\.path))
+        XCTAssertTrue(paths.contains("docs/deeper/new.txt"))
+        XCTAssertTrue(paths.contains("docs/read me.txt"), "existing files must survive")
+        XCTAssertTrue(paths.contains("docs/नमस्ते.txt"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: extra.path), "original must not be moved")
+    }
+
     func testNotAnArchive() async throws {
         let notArchive = sourceDir.appendingPathComponent("docs/read me.txt")
         do {

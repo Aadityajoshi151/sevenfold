@@ -1,0 +1,56 @@
+# Builds and publishes a release when you push a version tag:
+#   git tag v0.1.0 && git push origin v0.1.0
+# Runs only on tags (or manually) to save macOS Actions minutes.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Fetch 7-Zip engine
+        run: scripts/fetch-7zz.sh
+
+      - name: Engine tests
+        working-directory: Packages/SevenZipKit
+        env:
+          SEVENFOLD_7ZZ: ${{ github.workspace }}/Vendor/7zz
+        run: swift test
+
+      - name: Build DMG
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="0.0.0-dev.${GITHUB_RUN_NUMBER}"
+          fi
+          scripts/make-dmg.sh "$VERSION"
+
+      - name: Upload build (manual runs)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sevenfold-dmg
+          path: dist/*.dmg
+
+      - name: Publish GitHub release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.dmg \
+            --title "Sevenfold ${GITHUB_REF_NAME#v}" \
+            --generate-notes

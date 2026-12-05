@@ -101,17 +101,39 @@ public struct SevenZip: Sendable {
         return try await add(items: items, to: archive, options: options, typeSwitch: "-t" + options.format.typeSwitch, progress: progress)
     }
 
-    /// Adds files and folders (sharing one parent folder) to the root of an existing archive.
+    /// Adds files and folders (sharing one parent folder) to an existing archive.
+    /// `folder` is a path inside the archive ("" = root); it is created if missing.
     /// Password and encryption settings in `options` apply to the newly added files.
     @discardableResult
     public func add(
         items: [URL],
         to archive: URL,
+        inFolder folder: String = "",
         options: CompressionOptions = CompressionOptions(),
         progress: ProgressHandler? = nil
     ) async throws -> OperationOutcome {
         try validate(items: items, options: options, checkSingleFile: false)
-        return try await add(items: items, to: archive, options: options, typeSwitch: nil, progress: progress)
+
+        let folder = ArchiveEntry.normalize(folder)
+        guard !folder.isEmpty, let top = folder.split(separator: "/").first else {
+            return try await add(items: items, to: archive, options: options, typeSwitch: nil, progress: progress)
+        }
+
+        // 7-Zip stores paths relative to the working directory, so rebuild the
+        // target folder structure in a staging area. On APFS copyItem makes
+        // instant clones, so this costs no extra disk space for most files.
+        let fm = FileManager.default
+        let stage = fm.temporaryDirectory.appendingPathComponent("SevenZipKit-stage-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: stage) }
+
+        let target = stage.appendingPathComponent(folder, isDirectory: true)
+        try fm.createDirectory(at: target, withIntermediateDirectories: true)
+        for item in items {
+            try fm.copyItem(at: item, to: target.appendingPathComponent(item.lastPathComponent))
+        }
+
+        let stagedTop = stage.appendingPathComponent(String(top), isDirectory: true)
+        return try await add(items: [stagedTop], to: archive, options: options, typeSwitch: nil, progress: progress)
     }
 
     /// Removes entries (paths inside the archive) from an existing archive.
